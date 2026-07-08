@@ -1,0 +1,1018 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Playbook: Business Email Compromise (Azure / Microsoft 365)</title>
+<style>
+  :root{
+    --bg: #F4F6F9;
+    --surface: #FFFFFF;
+    --surface-2: #EAEFF4;
+    --border: #D8E0E9;
+    --border-strong: #C1CCD9;
+    --ink: #1A2233;
+    --ink-muted: #5C6879;
+    --ink-faint: #8B96A5;
+    --accent: #0E6B74;
+    --accent-strong: #094F57;
+    --accent-wash: #E3F1F1;
+    --critical: #B23A2E;   --critical-wash: #FBEAE7;
+    --high: #B5661E;       --high-wash: #FBF0E2;
+    --medium: #8C7A0E;     --medium-wash: #F8F4DF;
+    --low: #2E7D53;        --low-wash: #E7F4EC;
+    --info: #35618A;       --info-wash: #E7EFF6;
+
+    --font-serif: Iowan Old Style, Palatino Linotype, Palatino, Georgia, "Times New Roman", serif;
+    --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    --font-mono: ui-monospace, "Cascadia Code", "SF Mono", Consolas, "Roboto Mono", Menlo, monospace;
+
+    --radius: 5px;
+    --topbar-h: 60px;
+  }
+
+  *,*::before,*::after{ box-sizing: border-box; }
+  html{ scroll-behavior: smooth; }
+  @media (prefers-reduced-motion: reduce){ html{ scroll-behavior: auto; } *{ animation-duration: .001ms !important; transition-duration: .001ms !important; } }
+
+  body{
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    font-size: 15.5px;
+    line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  a{ color: var(--accent-strong); }
+  h1,h2,h3{ text-wrap: balance; font-weight: 600; color: var(--ink); }
+  p{ margin: 0 0 12px; }
+  ::selection{ background: var(--accent-wash); }
+
+  .app{ min-height: 100vh; }
+
+  /* ---------- Sidebar ---------- */
+  /* Default: visible, pushing content, on wide screens. .nav-toggled on .app flips both
+     the sidebar and the mobile media query below to the opposite of their resting state. */
+  .sidebar{
+    position: fixed; top: 0; left: 0; width: 280px; max-width: 82vw; height: 100vh; z-index: 20;
+    background: var(--surface);
+    border-right: 1px solid var(--border);
+    padding: 22px 20px 16px;
+    display: flex; flex-direction: column; gap: 20px;
+    overflow-y: auto;
+    transform: translateX(0);
+    transition: transform .2s ease;
+  }
+  .app.nav-toggled .sidebar{ transform: translateX(-100%); }
+  .sidebar-eyebrow{
+    font: 600 11px/1 var(--font-sans); letter-spacing: .08em; text-transform: uppercase;
+    color: var(--accent-strong);
+  }
+  .sidebar-title{
+    font: 600 21px/1.25 var(--font-serif); color: var(--ink); margin: 6px 0 0;
+  }
+  .case-meta{
+    display: grid; grid-template-columns: auto 1fr; gap: 5px 10px; font-size: 12.5px;
+  }
+  .case-meta dt{ color: var(--ink-faint); font-family: var(--font-mono); text-transform: uppercase; letter-spacing: .04em; font-size: 10.5px; align-self: center; }
+  .case-meta dd{ margin: 0; font-family: var(--font-mono); color: var(--ink); font-variant-numeric: tabular-nums; }
+
+  .badge{
+    display: inline-flex; align-items: center; gap: 5px;
+    font: 600 11px/1 var(--font-sans); letter-spacing: .03em; text-transform: uppercase;
+    padding: 4px 8px; border-radius: 3px; white-space: nowrap;
+  }
+  .badge::before{ content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+  .badge-critical{ background: var(--critical-wash); color: var(--critical); }
+  .badge-high{ background: var(--high-wash); color: var(--high); }
+  .badge-medium{ background: var(--medium-wash); color: var(--medium); }
+  .badge-low{ background: var(--low-wash); color: var(--low); }
+  .badge-info{ background: var(--info-wash); color: var(--info); }
+
+  .progress-block{ display: flex; flex-direction: column; gap: 6px; }
+  .progress-label{ display: flex; justify-content: space-between; font-size: 11.5px; color: var(--ink-muted); }
+  .progress-label b{ color: var(--ink); font-variant-numeric: tabular-nums; }
+  .progress-track{ height: 6px; background: var(--surface-2); border-radius: 3px; overflow: hidden; border: 1px solid var(--border); }
+  .progress-fill{ height: 100%; background: var(--accent); width: 0%; transition: width .3s ease; }
+
+  .nav-filter{
+    width: 100%; padding: 7px 10px; font: 13px var(--font-sans); color: var(--ink);
+    background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius);
+  }
+  .nav-filter:focus{ outline: 2px solid var(--accent); outline-offset: 1px; background: var(--surface); }
+  .nav-filter::placeholder{ color: var(--ink-faint); }
+
+  .nav{ flex: 1; }
+  .nav ol{ list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 1px; }
+  .nav a{
+    display: flex; align-items: baseline; gap: 9px;
+    padding: 7px 8px; border-radius: var(--radius);
+    color: var(--ink-muted); text-decoration: none; font-size: 13.5px;
+    border-left: 2px solid transparent;
+  }
+  .nav a:hover{ background: var(--surface-2); color: var(--ink); }
+  .nav a.active{ background: var(--accent-wash); color: var(--accent-strong); border-left-color: var(--accent); font-weight: 600; }
+  .nav-num{ font: 600 11px var(--font-mono); color: var(--ink-faint); }
+  .nav a.active .nav-num{ color: var(--accent); }
+  .nav li[hidden]{ display: none; }
+
+  .sidebar-footer{ display: flex; gap: 8px; padding-top: 10px; border-top: 1px solid var(--border); }
+
+  .btn{
+    font: 600 12.5px var(--font-sans); color: var(--ink-muted);
+    background: var(--surface); border: 1px solid var(--border-strong); border-radius: var(--radius);
+    padding: 7px 11px; cursor: pointer;
+  }
+  .btn:hover{ color: var(--ink); background: var(--surface-2); }
+  .btn:focus-visible, a:focus-visible, input:focus-visible{ outline: 2px solid var(--accent); outline-offset: 2px; }
+  .btn-accent{ background: var(--accent); color: #fff; border-color: var(--accent); }
+  .btn-accent:hover{ background: var(--accent-strong); color: #fff; }
+  .btn-ghost{ background: transparent; }
+
+  /* ---------- Main content ---------- */
+  .content{ min-width: 0; margin-left: 280px; transition: margin-left .2s ease; }
+  .app.nav-toggled .content{ margin-left: 0; }
+  .topbar{
+    position: sticky; top: 0; z-index: 5; height: var(--topbar-h);
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 0 36px; border-bottom: 1px solid var(--border);
+    background: rgba(244,246,249,.88); backdrop-filter: blur(8px);
+  }
+  .topbar-crumb{ font-size: 13px; color: var(--ink-muted); display: flex; align-items: center; gap: 8px; }
+  .topbar-crumb b{ color: var(--ink); font-weight: 600; }
+  .topbar-actions{ display: flex; gap: 8px; align-items: center; }
+
+  .sections{ max-width: 1380px; margin: 0 auto; padding: 44px 36px 140px; display: flex; flex-direction: column; gap: 58px; }
+  .section{ scroll-margin-top: calc(var(--topbar-h) + 18px); display: flex; flex-direction: column; gap: 14px; }
+  .section-head{ display: flex; align-items: baseline; gap: 12px; }
+  .section-num{ font: 600 13px var(--font-mono); color: var(--ink-faint); }
+  .section h2{ font: 600 24px/1.3 var(--font-serif); margin: 0; position: relative; }
+  .section-link{
+    opacity: 0; text-decoration: none; color: var(--ink-faint); font-size: 15px; margin-left: 4px;
+  }
+  .section-head:hover .section-link{ opacity: 1; }
+
+  h3{ font: 600 15px var(--font-sans); margin: 4px 0 -2px; }
+  ul.plain{ margin: 0; padding-left: 20px; }
+  ul.plain li{ margin-bottom: 6px; }
+  .citation{ font-size: 12px; color: var(--ink-faint); margin: -4px 0 0; }
+  .citation a{ color: var(--ink-faint); text-decoration: underline; }
+  sup{ font-size: 10px; }
+
+  .callout{
+    display: flex; gap: 10px; padding: 12px 14px; border-radius: var(--radius);
+    border: 1px solid var(--border); background: var(--surface); border-left: 3px solid var(--info);
+    font-size: 13.5px;
+  }
+  .callout.warn{ border-left-color: var(--high); }
+  .callout.critical{ border-left-color: var(--critical); background: var(--critical-wash); }
+  .callout b{ color: var(--ink); }
+  .callout-label{ font: 700 10.5px var(--font-sans); letter-spacing: .06em; text-transform: uppercase; color: var(--info); white-space: nowrap; }
+  .callout.warn .callout-label{ color: var(--high); }
+  .callout.critical .callout-label{ color: var(--critical); }
+
+  /* checklist */
+  .checklist{ display: flex; flex-direction: column; gap: 2px; list-style: none; margin: 0; padding: 0; }
+  .checklist li{
+    display: flex; align-items: flex-start; gap: 10px; padding: 8px 10px; border-radius: var(--radius);
+  }
+  .checklist li:hover{ background: var(--surface-2); }
+  .checklist input[type="checkbox"]{ margin-top: 3px; width: 15px; height: 15px; accent-color: var(--accent); flex-shrink: 0; }
+  .checklist label{ font-size: 14px; }
+  .checklist input:checked + label{ color: var(--ink-faint); text-decoration: line-through; }
+
+  /* tables */
+  .table-wrap{ overflow-x: auto; border: 1px solid var(--border); border-radius: var(--radius); }
+  table{ border-collapse: collapse; width: 100%; font-size: 13.5px; }
+  th, td{ text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+  th{ background: var(--surface-2); font: 600 11px var(--font-sans); letter-spacing: .04em; text-transform: uppercase; color: var(--ink-muted); }
+  tr:last-child td{ border-bottom: none; }
+  td.mono, th.mono{ font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+  td.wrap{ white-space: normal; }
+
+  /* code blocks */
+  .code-block{ position: relative; border: 1px solid var(--border-strong); border-radius: var(--radius); overflow: hidden; background: #1A2233; }
+  .code-block-head{
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 7px 12px; background: #222D40; border-bottom: 1px solid #2E3B52;
+  }
+  .code-block-head span{ font: 600 11px var(--font-mono); letter-spacing: .04em; text-transform: uppercase; color: #92A2BC; }
+  .copy-btn{
+    font: 600 11px var(--font-sans); color: #C4D0E2; background: transparent; border: 1px solid #3A4A66;
+    border-radius: 3px; padding: 4px 9px; cursor: pointer;
+  }
+  .copy-btn:hover{ background: #2E3B52; color: #fff; }
+  .copy-btn.copied{ color: var(--low); border-color: var(--low); }
+  pre{ margin: 0; padding: 14px 16px; overflow-x: auto; }
+  pre code{ font: 13px/1.6 var(--font-mono); color: #E4EAF3; white-space: pre; }
+
+  details{ border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
+  summary{ cursor: pointer; padding: 10px 14px; font-size: 13.5px; font-weight: 600; color: var(--ink-muted); list-style: none; display: flex; align-items: center; gap: 8px; }
+  summary::-webkit-details-marker{ display: none; }
+  summary::before{ content: "▸"; font-size: 11px; color: var(--ink-faint); transition: transform .15s ease; }
+  details[open] summary::before{ transform: rotate(90deg); }
+  details[open] summary{ border-bottom: 1px solid var(--border); }
+  .details-body{ padding: 14px; display: flex; flex-direction: column; gap: 12px; }
+
+  /* what to look for: scenarios (collapsible, reuses details/summary styling) */
+  .scenario ol{ margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; font-size: 13.5px; }
+  .img-placeholder{
+    border: 1px dashed var(--border-strong); border-radius: var(--radius); background: var(--surface-2);
+    padding: 22px; text-align: center; color: var(--ink-faint); font-size: 12.5px;
+  }
+  .img-placeholder img{ max-width: 100%; border-radius: var(--radius); display: block; margin: 0 auto; }
+
+  /* investigation steps */
+  .steps{ display: flex; flex-direction: column; }
+  .step{ display: grid; grid-template-columns: 44px 1fr; column-gap: 18px; }
+  .step-rail{ display: flex; flex-direction: column; align-items: center; }
+  .step-badge{
+    width: 36px; height: 36px; border-radius: 50%; background: var(--accent); color: #fff;
+    display: flex; align-items: center; justify-content: center;
+    font: 700 15px var(--font-mono); flex-shrink: 0;
+  }
+  .step-line{ flex: 1; width: 2px; background: var(--border-strong); margin: 6px 0; min-height: 18px; }
+  .step:last-child .step-line{ display: none; }
+  .step-body{ padding-bottom: 26px; padding-top: 4px; }
+  .step-title{ font: 600 15.5px var(--font-sans); margin: 0 0 4px; }
+  .step-desc{ font-size: 13.5px; color: var(--ink-muted); margin: 0 0 6px; }
+  .step-goto{ font: 600 12px var(--font-sans); text-decoration: none; }
+  .step-goto::after{ content: " →"; }
+
+  /* timeline */
+  .timeline{ display: flex; flex-direction: column; }
+  .timeline-item{ display: grid; grid-template-columns: 150px 16px 1fr; column-gap: 12px; }
+  .timeline-time{ font: 12px var(--font-mono); color: var(--ink-faint); padding-top: 2px; font-variant-numeric: tabular-nums; text-align: right; }
+  .timeline-rail{ display: flex; flex-direction: column; align-items: center; }
+  .timeline-dot{ width: 9px; height: 9px; border-radius: 50%; background: var(--accent); border: 2px solid var(--accent-wash); margin-top: 4px; }
+  .timeline-line{ flex: 1; width: 1px; background: var(--border-strong); margin: 2px 0; }
+  .timeline-item:last-child .timeline-line{ display: none; }
+  .timeline-body{ padding-bottom: 22px; }
+  .timeline-tag{ font: 600 10px var(--font-sans); letter-spacing: .05em; text-transform: uppercase; color: var(--ink-faint); }
+  .timeline-desc{ font-size: 13.5px; margin-top: 2px; }
+
+  footer.doc-footer{ max-width: 1380px; margin: 0 auto; padding: 0 36px 60px; color: var(--ink-faint); font-size: 12px; }
+
+  @media (max-width: 880px){
+    /* Mobile resting state is hidden/full-width; .nav-toggled flips to shown/overlay. */
+    .sidebar{ transform: translateX(-100%); }
+    .content{ margin-left: 0; }
+    .app.nav-toggled .sidebar{ transform: translateX(0); box-shadow: 8px 0 30px rgba(15,20,30,.18); }
+    .app.nav-toggled .content{ margin-left: 0; }
+    .topbar{ padding: 0 18px; }
+    .sections{ padding: 32px 18px 120px; }
+  }
+
+  @media print{
+    .sidebar, .topbar{ display: none !important; }
+    .app{ display: block; }
+    .code-block{ break-inside: avoid; }
+    .section{ break-inside: avoid; }
+    body{ background: #fff; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <aside class="sidebar" id="sidebar">
+    <div>
+      <div class="sidebar-eyebrow">DFIR Playbook</div>
+      <h1 class="sidebar-title">Business Email Compromise<br>Azure / Microsoft 365</h1>
+    </div>
+
+    <dl class="case-meta">
+      <dt>Last updated</dt><dd>2026-07-08</dd>
+    </dl>
+
+    <div class="progress-block">
+      <div class="progress-label"><span>Playbook progress</span><b id="progress-pct">0%</b></div>
+      <div class="progress-track"><div class="progress-fill" id="progress-fill"></div></div>
+    </div>
+
+    <input type="search" class="nav-filter" id="nav-filter" placeholder="Filter sections…" aria-label="Filter sections">
+
+    <nav class="nav" aria-label="Playbook sections">
+      <ol id="nav-list">
+        <li><a href="#process" data-target="process"><span class="nav-num">01</span>Process</a></li>
+        <li><a href="#timeline" data-target="timeline"><span class="nav-num">02</span>Typical BEC Timeline</a></li>
+        <li><a href="#investigation-steps" data-target="investigation-steps"><span class="nav-num">03</span>Investigation Steps</a></li>
+        <li><a href="#scope" data-target="scope"><span class="nav-num">04</span>Scope &amp; Objectives</a></li>
+        <li><a href="#log-collection" data-target="log-collection"><span class="nav-num">05</span>Azure / M365 Log Collection</a></li>
+        <li><a href="#identity-compromise" data-target="identity-compromise"><span class="nav-num">06</span>Identity Compromise Techniques</a></li>
+        <li><a href="#what-to-look-for" data-target="what-to-look-for"><span class="nav-num">07</span>What to Look For</a></li>
+        <li><a href="#iocs" data-target="iocs"><span class="nav-num">08</span>Reporting</a></li>
+        <li><a href="#containment" data-target="containment"><span class="nav-num">09</span>Containment &amp; Remediation</a></li>
+        <li><a href="#good-to-have" data-target="good-to-have"><span class="nav-num">10</span>Good to Have</a></li>
+        <li><a href="#appendix" data-target="appendix"><span class="nav-num">11</span>Appendix &amp; References</a></li>
+      </ol>
+    </nav>
+
+    <div class="sidebar-footer">
+      <button class="btn btn-ghost" id="reset-btn">Reset progress</button>
+    </div>
+  </aside>
+
+  <main class="content">
+    <header class="topbar">
+      <div class="topbar-crumb">
+        <button class="btn menu-toggle" id="menu-toggle" aria-label="Toggle navigation">☰</button>
+        <span>Playbook /</span> <b id="current-section">Process</b>
+      </div>
+      <div class="topbar-actions">
+        <span class="badge badge-high">High</span>
+      </div>
+    </header>
+
+    <div class="sections">
+
+      <section class="section" id="process">
+        <div class="section-head"><span class="section-num">01</span><h2>Process <a class="section-link" href="#process" data-copy-link title="Copy link to section">#</a></h2></div>
+        <ul class="checklist">
+          <li><input type="checkbox" id="process-1" data-key="process-1"><label for="process-1">Understand the ticket well: read it fully before doing anything else</label></li>
+          <li><input type="checkbox" id="process-2" data-key="process-2"><label for="process-2">Extract any IOCs already present in the ticket</label></li>
+          <li><input type="checkbox" id="process-3" data-key="process-3"><label for="process-3">Prepare the questions you need to ask before contacting the customer</label></li>
+          <li><input type="checkbox" id="process-4" data-key="process-4"><label for="process-4">Call the customer immediately, based on the ticket's severity</label></li>
+          <li><input type="checkbox" id="process-5" data-key="process-5"><label for="process-5">If not reachable by phone, send an email straight away so the SLA is met</label></li>
+          <li><input type="checkbox" id="process-6" data-key="process-6"><label for="process-6">Assign the ticket to yourself and track it against the SLA</label></li>
+          <li><input type="checkbox" id="process-7" data-key="process-7"><label for="process-7">Log your time/labour at the end of the day</label></li>
+          <li><input type="checkbox" id="process-8" data-key="process-8"><label for="process-8">Keep the investigation notes updated</label></li>
+          <li><input type="checkbox" id="process-9" data-key="process-9"><label for="process-9">Create a collaboration channel (e.g. Teams/Slack) if the case needs one</label></li>
+        </ul>
+      </section>
+
+      <section class="section" id="timeline">
+        <div class="section-head"><span class="section-num">02</span><h2>Typical BEC Timeline <a class="section-link" href="#timeline" data-copy-link title="Copy link to section">#</a></h2></div>
+        <p>The chronological pattern seen across most BEC cases, regardless of the specific initial access method.<sup>[3]</sup></p>
+        <div class="timeline">
+          <div class="timeline-item">
+            <div class="timeline-time">Day 0</div>
+            <div class="timeline-rail"><div class="timeline-dot"></div><div class="timeline-line"></div></div>
+            <div class="timeline-body"><div class="timeline-tag">Attacker action</div><div class="timeline-desc">Initial access: credentials or a session token obtained via a phishing link, fake login page, or AiTM proxy; MFA not enforced or bypassed</div></div>
+          </div>
+          <div class="timeline-item">
+            <div class="timeline-time">Day 1&ndash;14</div>
+            <div class="timeline-rail"><div class="timeline-dot"></div><div class="timeline-line"></div></div>
+            <div class="timeline-body"><div class="timeline-tag">Attacker action</div><div class="timeline-desc">Silent reconnaissance: attacker reads the mailbox to learn supplier relationships, payment cycles, and writing style</div></div>
+          </div>
+          <div class="timeline-item">
+            <div class="timeline-time">Day 10&ndash;15</div>
+            <div class="timeline-rail"><div class="timeline-dot"></div><div class="timeline-line"></div></div>
+            <div class="timeline-body"><div class="timeline-tag">Attacker action</div><div class="timeline-desc">Persistence and evasion: hidden inbox rule created to intercept or hide replies; a lookalike domain with matching SPF/DKIM/DMARC may be registered</div></div>
+          </div>
+          <div class="timeline-item">
+            <div class="timeline-time">Day 15&ndash;20</div>
+            <div class="timeline-rail"><div class="timeline-dot"></div><div class="timeline-line"></div></div>
+            <div class="timeline-body"><div class="timeline-tag">Attacker action</div><div class="timeline-desc">Fraud executed: a fraudulent payment or bank-detail-change request is sent, often timed for late afternoon or before a weekend/holiday; frequently authorised within hours</div></div>
+          </div>
+          <div class="timeline-item">
+            <div class="timeline-time">Minutes&ndash;hours later</div>
+            <div class="timeline-rail"><div class="timeline-dot"></div><div class="timeline-line"></div></div>
+            <div class="timeline-body"><div class="timeline-tag">Attacker action</div><div class="timeline-desc">Funds laundered through mule accounts or crypto, often within 30 minutes of the transfer clearing</div></div>
+          </div>
+          <div class="timeline-item">
+            <div class="timeline-time">Day 20&ndash;35</div>
+            <div class="timeline-rail"><div class="timeline-dot"></div></div>
+            <div class="timeline-body"><div class="timeline-tag">Detection</div><div class="timeline-desc">Discovered when the genuine supplier or employee reports non-payment or a discrepancy, typically three to six weeks after the original loss</div></div>
+          </div>
+        </div>
+        <p class="citation">Source: Connection Technologies, <a href="https://connection-technologies.co.uk/blog/business-email-compromise-bec-uk-business-guide-2026" target="_blank" rel="noopener">BEC: UK Business Guide 2026</a><sup>[3]</sup></p>
+      </section>
+
+      <section class="section" id="investigation-steps">
+        <div class="section-head"><span class="section-num">03</span><h2>Investigation Steps <a class="section-link" href="#investigation-steps" data-copy-link title="Copy link to section">#</a></h2></div>
+        <p>The order to work through this playbook. Each step links to the full detail below.</p>
+        <div class="steps">
+          <div class="step">
+            <div class="step-rail"><div class="step-badge">1</div><div class="step-line"></div></div>
+            <div class="step-body">
+              <div class="step-title">Confirm scope</div>
+              <p class="step-desc">Establish the tenant, how many users/mailboxes are implicated, and whether any are privileged accounts.</p>
+              <a class="step-goto" href="#scope" data-target="scope">Scope &amp; Objectives</a>
+            </div>
+          </div>
+          <div class="step">
+            <div class="step-rail"><div class="step-badge">2</div><div class="step-line"></div></div>
+            <div class="step-body">
+              <div class="step-title">Collect the logs</div>
+              <p class="step-desc">Pull sign-in logs, audit logs, and Unified Audit Logs before retention expires; confirm Sentinel/SIEM availability if native retention is short.</p>
+              <a class="step-goto" href="#log-collection" data-target="log-collection">Azure / M365 Log Collection</a>
+            </div>
+          </div>
+          <div class="step">
+            <div class="step-rail"><div class="step-badge">3</div><div class="step-line"></div></div>
+            <div class="step-body">
+              <div class="step-title">Identify indicators</div>
+              <p class="step-desc">Pull out the IPs, inbox rules, forwarding addresses, and OAuth apps tied to the attacker.</p>
+              <a class="step-goto" href="#iocs" data-target="iocs">Reporting</a>
+            </div>
+          </div>
+          <div class="step">
+            <div class="step-rail"><div class="step-badge">4</div><div class="step-line"></div></div>
+            <div class="step-body">
+              <div class="step-title">Map the attacker's actions</div>
+              <p class="step-desc">Match what you found to MITRE ATT&amp;CK tactics and techniques.</p>
+              <a class="step-goto" href="#ttps" data-target="ttps">Attacker TTPs</a>
+            </div>
+          </div>
+          <div class="step">
+            <div class="step-rail"><div class="step-badge">5</div><div class="step-line"></div></div>
+            <div class="step-body">
+              <div class="step-title">Reconstruct the timeline</div>
+              <p class="step-desc">Order events from initial access through to detection and response.</p>
+              <a class="step-goto" href="#timeline" data-target="timeline">Typical BEC Timeline</a>
+            </div>
+          </div>
+          <div class="step">
+            <div class="step-rail"><div class="step-badge">6</div></div>
+            <div class="step-body">
+              <div class="step-title">Contain and harden</div>
+              <p class="step-desc">Evict the attacker, then apply the longer-term hardening controls so it doesn't happen again.</p>
+              <a class="step-goto" href="#containment" data-target="containment">Containment &amp; Remediation</a>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="section" id="scope">
+        <div class="section-head"><span class="section-num">04</span><h2>Scope &amp; Objectives <a class="section-link" href="#scope" data-copy-link title="Copy link to section">#</a></h2></div>
+        <h3>Scoping call</h3>
+        <p>Probing questions for the initial call with the affected customer, so you can lead the case from a position of knowledge rather than catching up later.</p>
+
+        <details>
+          <summary>Identify the affected users</summary>
+          <div class="details-body">
+            <ul class="checklist">
+              <li><input type="checkbox" id="scoping-3" data-key="scoping-3"><label for="scoping-3">Which mailboxes/users are believed to be affected, and are any of them privileged/admin accounts?</label></li>
+              <li><input type="checkbox" id="scoping-5" data-key="scoping-5"><label for="scoping-5">What is the tenant ID/primary domain, and what Entra ID and Microsoft 365 licensing tier is in place?</label></li>
+              <li><input type="checkbox" id="scoping-9" data-key="scoping-9"><label for="scoping-9">Are there other business units, subsidiaries, or partner organisations that share this tenant or a trust relationship with it?</label></li>
+            </ul>
+          </div>
+        </details>
+
+        <details>
+          <summary>Identify the known timeline</summary>
+          <div class="details-body">
+            <ul class="checklist">
+              <li><input type="checkbox" id="scoping-1" data-key="scoping-1"><label for="scoping-1">When was the suspicious activity first noticed, and by whom?</label></li>
+              <li><input type="checkbox" id="scoping-2" data-key="scoping-2"><label for="scoping-2">What prompted the report: a specific email, a bank query, a supplier complaint, something else?</label></li>
+              <li><input type="checkbox" id="scoping-8" data-key="scoping-8"><label for="scoping-8">Based on what the customer has seen, what's the earliest plausible start date for the compromise?</label></li>
+              <li><input type="checkbox" id="scoping-7" data-key="scoping-7"><label for="scoping-7">Was any payment made or requested as a result of this incident? If so, when, how much, and to which account?</label></li>
+              <li><input type="checkbox" id="scoping-6" data-key="scoping-6"><label for="scoping-6">What is the configured log retention for sign-in, audit, and mailbox logs, and is there a Sentinel/SIEM or other external log export in use? This bounds how far back the timeline can be reconstructed.</label></li>
+            </ul>
+          </div>
+        </details>
+
+        <details>
+          <summary>Identify containment done</summary>
+          <div class="details-body">
+            <ul class="checklist">
+              <li><input type="checkbox" id="scoping-4" data-key="scoping-4"><label for="scoping-4">Has any containment action already been taken (password reset, session revocation, rule removal, account disabled)?</label></li>
+              <li><input type="checkbox" id="scoping-10" data-key="scoping-10"><label for="scoping-10">Who are the stakeholders already informed, and is a cyber insurance policy/broker already engaged?</label></li>
+            </ul>
+          </div>
+        </details>
+      </section>
+
+      <section class="section" id="log-collection">
+        <div class="section-head"><span class="section-num">05</span><h2>Azure / M365 Log Collection <a class="section-link" href="#log-collection" data-copy-link title="Copy link to section">#</a></h2></div>
+        <p>Pull sign-in activity and mailbox audit events for the affected account across the suspected exposure window.</p>
+
+        <ul class="checklist">
+          <li><input type="checkbox" id="logs-1" data-key="logs-1"><label for="logs-1">Sign-in logs: Entra ID interactive/non-interactive sign-ins for the affected account(s)</label></li>
+          <li><input type="checkbox" id="logs-2" data-key="logs-2"><label for="logs-2">Audit logs: Entra ID directory audit (role, app, and Conditional Access changes)</label></li>
+          <li><input type="checkbox" id="logs-3" data-key="logs-3"><label for="logs-3">Unified Audit Logs: Exchange/SharePoint/Teams activity (mailbox rules, consent, mail access)</label></li>
+        </ul>
+
+        <h3>Logs and their use</h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Log source</th><th>Captures</th><th>Use in a BEC investigation</th></tr></thead>
+            <tbody>
+              <tr><td>Entra ID sign-in logs</td><td class="wrap">Interactive, non-interactive, and service-principal sign-ins, with IP, location, app, client, and Conditional Access result</td><td class="wrap">Spot the anomalous sign-in: unfamiliar IP/geo, legacy auth client, or a Conditional Access policy that should have blocked it</td></tr>
+              <tr><td>Entra ID audit logs</td><td class="wrap">Directory changes: new/modified users, groups, roles, app registrations, Conditional Access policies</td><td class="wrap">Detect privilege escalation, new app registrations, or tampering with Conditional Access/MFA policies</td></tr>
+              <tr><td>Unified Audit Log (Exchange)</td><td class="wrap">Mailbox operations: <span class="mono">MailItemsAccessed</span>, <span class="mono">New-InboxRule</span>, <span class="mono">Send</span>, <span class="mono">HardDelete</span>, mailbox logins</td><td class="wrap">Find malicious inbox rules, mail exfiltration, and evidence-destroying purges</td></tr>
+              <tr><td>Unified Audit Log (SharePoint/OneDrive)</td><td class="wrap"><span class="mono">FileAccessed</span>, <span class="mono">FileDownloaded</span>, <span class="mono">FileUploaded</span>, <span class="mono">AddedToSecureLink</span>, external sharing events</td><td class="wrap">Identify data exfiltration or malicious file staging used to propagate phishing to other organisations</td></tr>
+              <tr><td>Unified Audit Log (Teams)</td><td class="wrap">Messages sent, channels/teams added, external access and guest activity</td><td class="wrap">Detect lateral phishing sent via Teams chat, or abuse of external/guest access</td></tr>
+              <tr><td>Consent / OAuth grants</td><td class="wrap"><span class="mono">Consent</span> operation in the Unified Audit Log; app registrations in Entra</td><td class="wrap">Identify unauthorised third-party or malicious OAuth applications granted mailbox access</td></tr>
+              <tr><td>Identity Protection risk detections</td><td class="wrap">Risky sign-ins and risky users, with a calculated risk level and reason</td><td class="wrap">Corroborate other evidence with Microsoft's own anomaly scoring for the account</td></tr>
+              <tr><td>Message trace log</td><td class="wrap">Mail flow metadata (sender, recipient, subject, and delivery status), retained up to 90 days</td><td class="wrap">Trace the initial phishing or collaboration-request email and confirm whether it was delivered/read</td></tr>
+              <tr><td>Defender for Office 365 (Threat Explorer)</td><td class="wrap">Phishing/malware detections, user-reported messages, URL and attachment verdicts</td><td class="wrap">Identify the wider phishing campaign and any related malicious senders, URLs, or attachments</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="code-block">
+          <div class="code-block-head"><span>KQL: Entra ID sign-in logs (Sentinel / Log Analytics)</span><button class="copy-btn">Copy</button></div>
+          <pre><code>SigninLogs
+| where UserPrincipalName == "a.patel@contoso.com"
+| where TimeGenerated between (datetime(2026-07-01) .. datetime(2026-07-08))
+| project TimeGenerated, IPAddress, Location, AppDisplayName, ClientAppUsed, ResultType, RiskLevelDuringSignIn
+| order by TimeGenerated asc</code></pre>
+        </div>
+
+        <div class="code-block">
+          <div class="code-block-head"><span>PowerShell: Unified Audit Log export</span><button class="copy-btn">Copy</button></div>
+          <pre><code>Search-UnifiedAuditLog -StartDate 07/01/2026 -EndDate 07/08/2026 `
+  -UserIds a.patel@contoso.com `
+  -RecordType ExchangeItem,AzureActiveDirectory `
+  -ResultSize 5000</code></pre>
+        </div>
+
+        <details>
+          <summary>Additional queries (inbox rules &amp; OAuth consent)</summary>
+          <div class="details-body">
+            <div class="code-block">
+              <div class="code-block-head"><span>KQL: new inbox rule creation</span><button class="copy-btn">Copy</button></div>
+              <pre><code>OfficeActivity
+| where OfficeWorkload == "Exchange"
+| where Operation in ("New-InboxRule", "Set-InboxRule")
+| where UserId == "a.patel@contoso.com"
+| project TimeGenerated, Operation, Parameters</code></pre>
+            </div>
+            <div class="code-block">
+              <div class="code-block-head"><span>PowerShell: OAuth app consent grants</span><button class="copy-btn">Copy</button></div>
+              <pre><code>Get-MgUserOauth2PermissionGrant -UserId a.patel@contoso.com |
+  Select-Object ClientId, ConsentType, Scope, ExpiryTime</code></pre>
+            </div>
+          </div>
+        </details>
+
+        <details>
+          <summary>2025 BEC hunting queries: high-impact operations<sup>[2]</sup></summary>
+          <div class="details-body">
+            <p>Beyond the affected account, hunt these Unified Audit Log operations tenant-wide: <code>MailItemsAccessed</code>, <code>FileDownloaded</code> / <code>FileAccessed</code> / <code>FileUploaded</code>, <code>HardDelete</code>, <code>Consent</code>, <code>Send</code>, and <code>UserLoggedIn</code>.<sup>[2]</sup></p>
+            <div class="code-block">
+              <div class="code-block-head"><span>KQL: mailbox export via known exfiltration app</span><button class="copy-btn">Copy</button></div>
+              <pre><code>OfficeActivity
+| where Operation == "MailItemsAccessed"
+| where ClientAppId == "ff8d92dc-3d82-41d6-bcbd-b9174d163620"  // "PERFECTDATA SOFTWARE"
+| project TimeGenerated, UserId, ClientAppId, ClientInfoString</code></pre>
+            </div>
+            <div class="code-block">
+              <div class="code-block-head"><span>KQL: anomalous mailbox purge (evidence destruction)</span><button class="copy-btn">Copy</button></div>
+              <pre><code>OfficeActivity
+| where Operation == "HardDelete"
+| where OfficeWorkload == "Exchange"
+| summarize PurgeCount = count() by UserId, bin(TimeGenerated, 1h)
+| where PurgeCount > 5</code></pre>
+            </div>
+            <div class="code-block">
+              <div class="code-block-head"><span>KQL: sign-ins via phishing-kit application / anomalous UA</span><button class="copy-btn">Copy</button></div>
+              <pre><code>SigninLogs
+| where AppDisplayName == "OfficeHome"
+| where UserAgent has "axios"
+| project TimeGenerated, UserPrincipalName, IPAddress, Location, UserAgent, AppDisplayName</code></pre>
+            </div>
+            <p class="citation">Tip: when reviewing the message trace log for the initial collaboration/sharing request, note that if it was sent from a tenant with a non-English configuration, the email subject will appear in that tenant's local language.<sup>[2]</sup></p>
+          </div>
+        </details>
+      </section>
+
+      <section class="section" id="identity-compromise">
+        <div class="section-head"><span class="section-num">06</span><h2>Identity Compromise Techniques <a class="section-link" href="#identity-compromise" data-copy-link title="Copy link to section">#</a></h2></div>
+        <p>How attackers actually get hold of a user's identity, split by whether MFA is enabled on the account.</p>
+
+        <h3>Accounts without MFA</h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Technique</th><th>How it works</th></tr></thead>
+            <tbody>
+              <tr><td>Password spray</td><td class="wrap">Common/weak passwords tried across many accounts, staying under lockout thresholds</td></tr>
+              <tr><td>Credential stuffing</td><td class="wrap">Reuse of usernames/passwords leaked in unrelated third-party breaches</td></tr>
+              <tr><td>Direct phishing</td><td class="wrap">Fake login page harvests username and password; with no MFA, the password alone is enough to sign in</td></tr>
+              <tr><td>Legacy authentication</td><td class="wrap">POP/IMAP/SMTP basic auth doesn't support modern auth at all, so a stolen password grants access even if MFA is enabled for browser sign-in</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>Accounts with MFA (bypass techniques)</h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Technique</th><th>How it works</th></tr></thead>
+            <tbody>
+              <tr><td>AiTM phishing proxy</td><td class="wrap">A reverse-proxy phishing kit sits between the victim and the real Microsoft login page, capturing the session cookie/token after the victim completes their own MFA</td></tr>
+              <tr><td>MFA fatigue / push bombing</td><td class="wrap">Repeated push notifications sent until the user approves one out of frustration or confusion</td></tr>
+              <tr><td>SIM swapping</td><td class="wrap">Attacker social-engineers the victim's mobile carrier to port the phone number, then receives SMS/voice OTP codes</td></tr>
+              <tr><td>Device code phishing</td><td class="wrap">Attacker abuses the OAuth device code flow; the victim is guided to a genuine Microsoft code-entry page and unknowingly authorises the attacker's session</td></tr>
+              <tr><td>Consent phishing (illicit OAuth app)</td><td class="wrap">Victim is tricked into granting an OAuth app consent instead of entering credentials, bypassing password and MFA entirely via a legitimate delegated-permission grant</td></tr>
+              <tr><td>Session/token theft (infostealer malware)</td><td class="wrap">Malware on the victim's device exfiltrates browser session cookies/tokens directly, reusing an already-authenticated session</td></tr>
+              <tr><td>Pass-the-cookie / token replay</td><td class="wrap">A stolen session or refresh token is replayed from a different device/IP without needing the password or MFA again</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>Conditional Access bypass patterns</h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Pattern</th><th>How it works</th></tr></thead>
+            <tbody>
+              <tr><td>Legacy auth excluded from policy scope</td><td class="wrap">If a Conditional Access policy doesn't explicitly include legacy authentication protocols, they bypass it entirely</td></tr>
+              <tr><td>Missing "All cloud apps" scope</td><td class="wrap">Policy only covers specific applications, leaving others (e.g. a lesser-used API or client) unprotected</td></tr>
+              <tr><td>Over-trusted named locations</td><td class="wrap">A "trusted" IP range (VPN exit, partner network) is broader than intended, and the attacker routes through it</td></tr>
+              <tr><td>No sign-in frequency / token protection policy</td><td class="wrap">A stolen refresh token remains valid for its full lifetime without a re-challenge</td></tr>
+              <tr><td>Device compliance loophole</td><td class="wrap">Policy requires a compliant device, but enrolment is weak or browser-based access isn't covered by the same requirement</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>OTP-specific weaknesses</h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Weakness</th><th>How it works</th></tr></thead>
+            <tbody>
+              <tr><td>Real-time phishing/relay</td><td class="wrap">SMS/voice OTP is read out or entered by the victim, so an AiTM proxy or a live social-engineering call can relay it to the attacker as it's issued</td></tr>
+              <tr><td>SIM swapping</td><td class="wrap">SMS/voice OTP delivery is hijacked by porting the victim's number to a SIM the attacker controls</td></tr>
+              <tr><td>No device/context binding</td><td class="wrap">A bare OTP code doesn't verify which app or location the user is signing into, unlike number-matching push or FIDO2, so a phished password plus a phished OTP is sufficient</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="callout"><span class="callout-label">Hardening note</span><span>Phishing-resistant MFA (FIDO2 security keys, passkeys, certificate-based auth) is not vulnerable to AiTM proxying or OTP relay in the way SMS/voice/push MFA is.<sup>[2]</sup></span></div>
+      </section>
+
+      <section class="section" id="what-to-look-for">
+        <div class="section-head"><span class="section-num">07</span><h2>What to Look For <a class="section-link" href="#what-to-look-for" data-copy-link title="Copy link to section">#</a></h2></div>
+        <p>Common BEC scenarios, and the step-by-step checks for each one.</p>
+
+        <details class="scenario">
+          <summary>Scenario: suspicious sign-in (legacy auth / AiTM)</summary>
+          <div class="details-body">
+            <ol>
+              <li>Open the Entra ID sign-in logs and filter by the affected user.</li>
+              <li>Look for sign-ins from unfamiliar countries or ASNs the business has no presence in.</li>
+              <li>Check the Client App column for legacy auth strings (e.g. <span class="mono">BAV2ROPC</span>) or automation user agents (e.g. <span class="mono">axios</span>).</li>
+              <li>Check the Conditional Access result: was a policy evaluated, and did it fail open?</li>
+            </ol>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>Log source</th><th>Field</th><th>Expected/suspicious value</th></tr></thead>
+                <tbody>
+                  <tr><td>Sign-in logs</td><td class="mono">IPAddress</td><td class="wrap">Unfamiliar IP/ASN with no prior history for this user</td></tr>
+                  <tr><td>Sign-in logs</td><td class="mono">Location</td><td class="wrap">Country/city the business has no presence in</td></tr>
+                  <tr><td>Sign-in logs</td><td class="mono">ClientAppUsed</td><td class="wrap">Legacy value (e.g. "Other clients") rather than "Browser" or "Mobile Apps and Desktop clients"</td></tr>
+                  <tr><td>Sign-in logs</td><td class="mono">UserAgent</td><td class="wrap">Contains an automation string, e.g. <span class="mono">axios</span></td></tr>
+                  <tr><td>Sign-in logs</td><td class="mono">ConditionalAccessStatus</td><td class="wrap">"success" or "notApplied" where a policy should have blocked the sign-in</td></tr>
+                  <tr><td>Sign-in logs</td><td class="mono">Conditional Access Policies (per-policy detail)</td><td class="wrap">Individual policy shows "Success" or "Not applied" where "Failure" was expected, e.g. an MFA or location policy that should have caught this sign-in</td></tr>
+                  <tr><td>Sign-in logs</td><td class="mono">AuthenticationRequirement</td><td class="wrap"><span class="mono">singleFactorAuthentication</span> where <span class="mono">multiFactorAuthentication</span> should have been enforced</td></tr>
+                  <tr><td>Sign-in logs</td><td class="mono">Authentication Details (MFA method)</td><td class="wrap">No push/OTP/FIDO2 challenge recorded even though MFA shows as satisfied</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <div class="img-placeholder">Add screenshot: Entra ID sign-in log with the suspicious row highlighted</div>
+          </div>
+        </details>
+
+        <details class="scenario">
+          <summary>Scenario: AiTM attack</summary>
+          <div class="details-body">
+            <ol>
+              <li>Look for a phishing email or message containing a link or QR code, often shared via a previously compromised trusted contact (e.g. a SharePoint file-share notification).</li>
+              <li>In the sign-in logs, find the sign-in on the <span class="mono">OfficeHome</span> application immediately after the link was likely clicked, often from a hosting/proxy IP rather than the victim's usual location.</li>
+              <li>Check the user agent for automation strings used by AiTM phishing kits, e.g. <span class="mono">axios</span>.</li>
+              <li>Confirm whether MFA shows as satisfied on that sign-in despite the unfamiliar location: this indicates the session/MFA token was captured by the proxy, not freshly challenged.</li>
+              <li>Check for actions in the minutes right after: new inbox rule creation, OAuth consent grants, or mailbox searches.</li>
+              <li>Check whether a token-protection or sign-in-frequency Conditional Access policy was in place; if not, flag it as a hardening gap.</li>
+            </ol>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>Log source</th><th>Field</th><th>Expected/suspicious value</th></tr></thead>
+                <tbody>
+                  <tr><td>Sign-in logs</td><td class="mono">AppDisplayName</td><td class="wrap">OfficeHome, the application preferred by current AiTM phishing kits</td></tr>
+                  <tr><td>Sign-in logs</td><td class="mono">UserAgent</td><td class="wrap">Automation string, e.g. <span class="mono">axios</span></td></tr>
+                  <tr><td>Sign-in logs</td><td class="mono">IPAddress</td><td class="wrap">Hosting/proxy-provider IP rather than a residential ISP</td></tr>
+                  <tr><td>Sign-in logs</td><td class="mono">AuthenticationRequirement / MfaDetail</td><td class="wrap">Shows as satisfied with no corresponding push/OTP challenge event, i.e. a replayed token</td></tr>
+                  <tr><td>Sign-in logs</td><td class="mono">ConditionalAccessStatus</td><td class="wrap">"success" despite the unfamiliar location/device</td></tr>
+                  <tr><td>Sign-in logs</td><td class="mono">SessionId / UniqueTokenIdentifier</td><td class="wrap">The same session ID reused from a second IP/location shortly after the victim's own genuine sign-in</td></tr>
+                  <tr><td>Sign-in logs</td><td class="mono">IncomingTokenType</td><td class="wrap"><span class="mono">refreshToken</span> or <span class="mono">primaryRefreshToken</span> presented with no corresponding fresh interactive sign-in</td></tr>
+                  <tr><td>Sign-in logs</td><td class="mono">Authentication Details</td><td class="wrap">Shows "previously satisfied" or satisfied by a token claim, rather than a live MFA prompt, confirming the token itself (not the password) was stolen</td></tr>
+                  <tr><td>Sign-in logs</td><td class="mono">Conditional Access Policies (per-policy detail)</td><td class="wrap">Token Protection or Sign-in Frequency policy missing or showing "Not applied"</td></tr>
+                  <tr><td>Unified Audit Log</td><td class="mono">Operation</td><td class="wrap"><span class="mono">New-InboxRule</span> or <span class="mono">Consent</span> occurring within minutes of the sign-in</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <div class="img-placeholder">Add screenshot: fake M365 login page or phishing email used for the AiTM proxy</div>
+          </div>
+        </details>
+
+        <details class="scenario">
+          <summary>Scenario: malicious inbox rule</summary>
+          <div class="details-body">
+            <ol>
+              <li>In the Exchange admin center or OWA, review the inbox rules for the affected mailbox.</li>
+              <li>Look for rules with short, obscure, or blank names.</li>
+              <li>Check the rule conditions for keywords like "invoice", "payment", or "wire".</li>
+              <li>Check the rule actions: forwarding to an external address, moving to a hidden/RSS folder, or deleting.</li>
+            </ol>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>Log source</th><th>Field</th><th>Expected/suspicious value</th></tr></thead>
+                <tbody>
+                  <tr><td>Unified Audit Log</td><td class="mono">Operation</td><td class="wrap"><span class="mono">New-InboxRule</span> or <span class="mono">Set-InboxRule</span></td></tr>
+                  <tr><td>Unified Audit Log</td><td class="mono">Parameters: Name</td><td class="wrap">Short, blank, or single-character, e.g. <span class="mono">"."</span></td></tr>
+                  <tr><td>Unified Audit Log</td><td class="mono">Parameters: ForwardTo / RedirectTo</td><td class="wrap">An external SMTP address the business doesn't recognise</td></tr>
+                  <tr><td>Unified Audit Log</td><td class="mono">Parameters: MoveToFolder</td><td class="wrap">RSS Subscriptions or Deleted Items, used to hide replies from the victim</td></tr>
+                  <tr><td>Unified Audit Log</td><td class="mono">Parameters: SubjectContainsWords</td><td class="wrap">"invoice", "payment", "wire", or similar</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <div class="img-placeholder">Add screenshot: inbox rule with a single-character name and external forwarding</div>
+          </div>
+        </details>
+
+        <details class="scenario">
+          <summary>Scenario: unauthorised OAuth application</summary>
+          <div class="details-body">
+            <ol>
+              <li>Review app consent grants for the affected user under Entra ID &gt; Enterprise applications.</li>
+              <li>Check when consent was granted, relative to the suspicious sign-in.</li>
+              <li>Check the requested scopes: <span class="mono">Mail.Read</span>, <span class="mono">Mail.ReadWrite</span>, and <span class="mono">offline_access</span> are high-risk.</li>
+              <li>Check the publisher: unverified or newly registered publishers are a red flag.</li>
+            </ol>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>Log source</th><th>Field</th><th>Expected/suspicious value</th></tr></thead>
+                <tbody>
+                  <tr><td>Unified Audit Log</td><td class="mono">Operation</td><td class="wrap"><span class="mono">Consent to application</span> or <span class="mono">Add OAuth2PermissionGrant</span></td></tr>
+                  <tr><td>Unified Audit Log / Audit logs</td><td class="mono">Scope</td><td class="wrap"><span class="mono">Mail.Read</span>, <span class="mono">Mail.ReadWrite</span>, or <span class="mono">offline_access</span></td></tr>
+                  <tr><td>Audit logs</td><td class="mono">ConsentType</td><td class="wrap"><span class="mono">AllPrincipals</span> (admin/tenant-wide consent) rather than a single user</td></tr>
+                  <tr><td>Audit logs / Enterprise applications</td><td class="mono">Verified publisher</td><td class="wrap">Unverified, or a publisher name that doesn't match the app's stated purpose</td></tr>
+                  <tr><td>Audit logs / Enterprise applications</td><td class="mono">AppId</td><td class="wrap">An application ID not previously seen in this tenant</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <div class="img-placeholder">Add screenshot: OAuth consent/permissions screen for the flagged application</div>
+          </div>
+        </details>
+
+        <details class="scenario">
+          <summary>Scenario: mailbox purge / evidence destruction</summary>
+          <div class="details-body">
+            <ol>
+              <li>Search the Unified Audit Log for <span class="mono">HardDelete</span>/<span class="mono">SoftDelete</span> operations.</li>
+              <li>Check the volume and timing: a bulk purge shortly after phishing emails went out is a strong signal.</li>
+              <li>Cross-reference against Sent Items to check for reply-chain hijacking.</li>
+            </ol>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>Log source</th><th>Field</th><th>Expected/suspicious value</th></tr></thead>
+                <tbody>
+                  <tr><td>Unified Audit Log</td><td class="mono">Operation</td><td class="wrap"><span class="mono">HardDelete</span> or <span class="mono">SoftDelete</span></td></tr>
+                  <tr><td>Unified Audit Log</td><td class="mono">ItemCount / affected items</td><td class="wrap">Unusually high count in a short time window</td></tr>
+                  <tr><td>Unified Audit Log</td><td class="mono">Folder</td><td class="wrap">Sent Items or Inbox, rather than routine deletion of junk mail</td></tr>
+                  <tr><td>Unified Audit Log</td><td class="mono">ClientInfoString</td><td class="wrap">Client string inconsistent with the user's normal mail client</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <div class="img-placeholder">Add screenshot: Unified Audit Log search results showing the purge activity</div>
+          </div>
+        </details>
+
+        <details class="scenario">
+          <summary>Scenario: SharePoint/OneDrive phishing propagation</summary>
+          <div class="details-body">
+            <ol>
+              <li>Search the Unified Audit Log for <span class="mono">FileUploaded</span> followed by <span class="mono">AddedToSecureLink</span>.</li>
+              <li>Identify the file that was shared and the external recipients.</li>
+              <li>Check whether the file or link matches a known phishing-kit pattern (fake M365 login page, QR code).</li>
+            </ol>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>Log source</th><th>Field</th><th>Expected/suspicious value</th></tr></thead>
+                <tbody>
+                  <tr><td>Unified Audit Log (SharePoint)</td><td class="mono">Operation</td><td class="wrap"><span class="mono">FileUploaded</span> followed shortly by <span class="mono">AddedToSecureLink</span></td></tr>
+                  <tr><td>Unified Audit Log (SharePoint)</td><td class="mono">SourceFileName</td><td class="wrap">A newly created file the user doesn't recognise</td></tr>
+                  <tr><td>Unified Audit Log (SharePoint)</td><td class="mono">TargetUserOrGroupName</td><td class="wrap">External recipient email addresses outside the organisation</td></tr>
+                  <tr><td>Unified Audit Log (SharePoint)</td><td class="mono">EventSource</td><td class="wrap">SharePoint, confirming the sharing event rather than an email attachment</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <div class="img-placeholder">Add screenshot: SharePoint sharing audit event and the recipient list</div>
+          </div>
+        </details>
+      </section>
+
+      <section class="section" id="iocs">
+        <div class="section-head"><span class="section-num">08</span><h2>Reporting <a class="section-link" href="#iocs" data-copy-link title="Copy link to section">#</a></h2></div>
+
+        <h3 id="ttps">Attacker TTPs (MITRE ATT&amp;CK)</h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Tactic</th><th>Technique</th><th>ID</th><th>Evidence</th></tr></thead>
+            <tbody>
+              <tr><td>Initial Access</td><td class="wrap">Spearphishing Link</td><td class="mono">T1566.002</td><td class="wrap">User clicked credential-harvesting link in email</td></tr>
+              <tr><td>Credential Access</td><td class="wrap">Valid Accounts: Cloud Accounts</td><td class="mono">T1078.004</td><td class="wrap">Sign-in from unfamiliar IP using harvested credentials</td></tr>
+              <tr><td>Defense Evasion</td><td class="wrap">Use of legacy auth to bypass MFA</td><td class="mono">T1556.006</td><td class="wrap">BAV2ROPC client string on sign-in with no MFA challenge</td></tr>
+              <tr><td>Persistence</td><td class="wrap">Email Forwarding Rule</td><td class="mono">T1114.003</td><td class="wrap">Hidden inbox rule forwarding finance-related mail externally</td></tr>
+              <tr><td>Persistence</td><td class="wrap">Additional Cloud Roles / OAuth grant</td><td class="mono">T1098.003</td><td class="wrap">Consent granted to unfamiliar third-party application</td></tr>
+              <tr><td>Credential Access</td><td class="wrap">Adversary-in-the-Middle (AiTM) phishing proxy</td><td class="mono">T1557</td><td class="wrap">Fake M365 login page harvesting credentials and session/MFA tokens in real time<sup>[2]</sup></td></tr>
+              <tr><td>Defense Evasion</td><td class="wrap">Clear Mailbox Data (HardDelete)</td><td class="mono">T1070.008</td><td class="wrap">Phishing/reply emails permanently purged ~14 days after delivery to destroy evidence<sup>[2]</sup></td></tr>
+              <tr><td>Lateral Movement</td><td class="wrap">Internal Spearphishing via SharePoint sharing</td><td class="mono">T1534</td><td class="wrap"><code>AddedToSecureLink</code> events show malicious files shared with external recipients<sup>[2]</sup></td></tr>
+              <tr><td>Impact</td><td class="wrap">Financial theft via fraudulent transfer request</td><td class="mono">N/A</td><td class="wrap">Not a discrete technique; recorded as the BEC objective</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="section" id="containment">
+        <div class="section-head"><span class="section-num">09</span><h2>Containment &amp; Remediation <a class="section-link" href="#containment" data-copy-link title="Copy link to section">#</a></h2></div>
+        <ul class="checklist">
+          <li><input type="checkbox" id="containment-1" data-key="containment-1"><label for="containment-1">Reset password and revoke all refresh tokens for affected account(s)</label></li>
+          <li><input type="checkbox" id="containment-2" data-key="containment-2"><label for="containment-2">Remove malicious inbox rules and forwarding settings</label></li>
+          <li><input type="checkbox" id="containment-3" data-key="containment-3"><label for="containment-3">Revoke the malicious OAuth application's consent grant</label></li>
+          <li><input type="checkbox" id="containment-4" data-key="containment-4"><label for="containment-4">Enforce MFA and block legacy authentication protocols</label></li>
+          <li><input type="checkbox" id="containment-5" data-key="containment-5"><label for="containment-5">Block attacker IP / ASN via Conditional Access</label></li>
+          <li><input type="checkbox" id="containment-6" data-key="containment-6"><label for="containment-6">Coordinate with Finance/Bank to reverse or hold the fraudulent transfer</label></li>
+        </ul>
+
+        <h3>Longer-term hardening</h3>
+        <ul class="plain">
+          <li>Enforce MFA for all mailbox and administrative access; prefer hardware tokens or passkeys over SMS/TOTP, which AiTM proxies can intercept.<sup>[2]</sup></li>
+          <li>Disable user consent for third-party applications in Entra ID; require admin review for new app grants.<sup>[2]</sup></li>
+          <li>Deploy geofencing Conditional Access policies to block sign-ins from countries with no business relationship to the org.<sup>[2]</sup></li>
+          <li>Restrict external SharePoint/OneDrive sharing where operationally feasible, to limit trust-based phishing propagation.<sup>[2]</sup></li>
+          <li>Deploy a Secure Email Gateway (SEG) and configure SPF/DKIM/DMARC at <span class="mono">p=reject</span>: most UK SMBs run DMARC at <span class="mono">p=none</span>, which provides no real protection.<sup>[3]</sup></li>
+          <li>Use AI/behavioural-anomaly detection (e.g. Microsoft Defender for Office 365) to flag spoofing and unusual sign-in patterns; enable external-sender warning banners and look-alike domain monitoring.<sup>[3]</sup></li>
+          <li>Continuously monitor high-impact actions: application consent grants, bulk mailbox purges, and inbox rule creation.<sup>[2]</sup> Review forwarding and inbox rules quarterly: auto-forwarding to an external address is the single best BEC indicator.<sup>[3]</sup></li>
+          <li>Run periodic simulated BEC/phishing exercises, particularly for finance, HR, and new starters.</li>
+          <li><strong>Process controls (the highest-leverage layer):</strong> verbal verification for any bank-detail change request, using a phone number you already hold, not one supplied in the email; dual authorisation for payments above a set threshold (typically £5,000–£10,000); a "cooling-off" rule holding urgent payments received in the final working hour until the next morning unless re-authorised verbally; and supplier bank-detail changes made only in person or via documented multi-factor verification, never by email alone.<sup>[3]</sup></li>
+        </ul>
+        <p class="citation">Sources: Microsoft, <a href="https://www.microsoft.com/en-gb/security/business/security-101/what-is-business-email-compromise-bec" target="_blank" rel="noopener">What is Business Email Compromise (BEC)?</a><sup>[1]</sup> · Invictus IR, <a href="https://www.invictus-ir.com/news/anatomy-of-a-bec-in-2025" target="_blank" rel="noopener">Anatomy of a BEC in 2025</a><sup>[2]</sup> · Connection Technologies, <a href="https://connection-technologies.co.uk/blog/business-email-compromise-bec-uk-business-guide-2026" target="_blank" rel="noopener">BEC: UK Business Guide 2026</a><sup>[3]</sup></p>
+      </section>
+
+      <section class="section" id="good-to-have">
+        <div class="section-head"><span class="section-num">10</span><h2>Good to Have <a class="section-link" href="#good-to-have" data-copy-link title="Copy link to section">#</a></h2></div>
+
+        <h3>Common BEC variants</h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Variant</th><th>Pattern</th></tr></thead>
+            <tbody>
+              <tr><td>CEO fraud</td><td class="wrap">Attacker impersonates company leadership, sending an urgent, "confidential" wire-transfer request, often mimicking the executive's writing style.</td></tr>
+              <tr><td>Account compromise</td><td class="wrap">Attacker gains access to a legitimate mailbox via stolen credentials, monitors it for weeks, then exploits an in-progress payment. Matches this case.</td></tr>
+              <tr><td>Attorney impersonation</td><td class="wrap">Attacker poses as legal counsel handling a sensitive matter (e.g. acquisition, settlement) to pressure urgent payment.</td></tr>
+              <tr><td>Supplier invoice redirection</td><td class="wrap">Attacker compromises a supplier or registers a lookalike domain to send a "bank account changed" notice; discovery typically occurs three to six weeks later.<sup>[3]</sup></td></tr>
+              <tr><td>Vendor Email Compromise (VEC)</td><td class="wrap">Attacker takes over a genuine supplier mailbox to send fraudulent invoices; because the email is from a real domain, every email-security check passes.<sup>[3]</sup></td></tr>
+              <tr><td>Conveyancing / completion fraud (UK)</td><td class="wrap">Attacker compromises a conveyancer's mailbox, monitors active matters, then sends fraudulent bank-detail updates to buyers before completion.<sup>[3]</sup></td></tr>
+              <tr><td>Payroll diversion</td><td class="wrap">Attacker compromises a partner mailbox at an accountancy firm and emails HR to change an employee's bank details before a payroll run.<sup>[3]</sup></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="citation">Sources: Microsoft, <a href="https://www.microsoft.com/en-gb/security/business/security-101/what-is-business-email-compromise-bec" target="_blank" rel="noopener">What is Business Email Compromise (BEC)?</a><sup>[1]</sup> · Connection Technologies, <a href="https://connection-technologies.co.uk/blog/business-email-compromise-bec-uk-business-guide-2026" target="_blank" rel="noopener">BEC: UK Business Guide 2026</a><sup>[3]</sup></p>
+      </section>
+
+      <section class="section" id="appendix">
+        <div class="section-head"><span class="section-num">11</span><h2>Appendix &amp; References <a class="section-link" href="#appendix" data-copy-link title="Copy link to section">#</a></h2></div>
+
+        <h3>External references</h3>
+        <ul class="plain">
+          <li>[1] Microsoft, <a href="https://www.microsoft.com/en-gb/security/business/security-101/what-is-business-email-compromise-bec" target="_blank" rel="noopener">What is Business Email Compromise (BEC)?</a></li>
+          <li>[2] Invictus IR, <a href="https://www.invictus-ir.com/news/anatomy-of-a-bec-in-2025" target="_blank" rel="noopener">Anatomy of a BEC in 2025</a></li>
+          <li>[3] Connection Technologies, <a href="https://connection-technologies.co.uk/blog/business-email-compromise-bec-uk-business-guide-2026" target="_blank" rel="noopener">BEC: UK Business Guide 2026</a></li>
+          <li><em>Microsoft Learn: investigating and remediating compromised M365 accounts</em> (add link)</li>
+        </ul>
+
+        <h3>Internal references</h3>
+        <ul class="plain">
+          <li><em>Internal SOP: Conditional Access break-glass procedure</em> (add link)</li>
+          <li><em>Internal SOP: legal hold request form</em> (add link)</li>
+        </ul>
+      </section>
+
+    </div>
+
+    <footer class="doc-footer">Template: duplicate this file per case and replace the sample data above. Checklist progress is stored locally in the browser, keyed to this file's path.</footer>
+  </main>
+
+</div>
+
+<script>
+(function(){
+  var STORAGE_PREFIX = "playbook:" + location.pathname;
+
+  function copyText(text){
+    if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(text);
+    var ta = document.createElement("textarea");
+    ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0";
+    document.body.appendChild(ta); ta.select();
+    try { document.execCommand("copy"); } finally { document.body.removeChild(ta); }
+    return Promise.resolve();
+  }
+
+  // Copy buttons on code blocks
+  document.querySelectorAll(".code-block").forEach(function(block){
+    var btn = block.querySelector(".copy-btn");
+    var code = block.querySelector("code");
+    if (!btn || !code) return;
+    btn.addEventListener("click", function(){
+      copyText(code.textContent.trim()).then(function(){
+        btn.textContent = "Copied"; btn.classList.add("copied");
+        setTimeout(function(){ btn.textContent = "Copy"; btn.classList.remove("copied"); }, 1600);
+      });
+    });
+  });
+
+  // Section deep-links
+  document.querySelectorAll("[data-copy-link]").forEach(function(link){
+    link.addEventListener("click", function(e){
+      e.preventDefault();
+      copyText(location.href.split("#")[0] + link.getAttribute("href"));
+      var original = link.textContent;
+      link.textContent = "✓"; link.style.opacity = "1";
+      setTimeout(function(){ link.textContent = original; }, 1200);
+    });
+  });
+
+  // Checklist persistence + progress
+  var boxes = Array.prototype.slice.call(document.querySelectorAll(".checklist input[type=checkbox]"));
+  var fill = document.getElementById("progress-fill");
+  var pct = document.getElementById("progress-pct");
+
+  function updateProgress(){
+    var checked = boxes.filter(function(b){ return b.checked; }).length;
+    var p = boxes.length ? Math.round((checked / boxes.length) * 100) : 0;
+    fill.style.width = p + "%";
+    pct.textContent = p + "%";
+  }
+
+  boxes.forEach(function(box){
+    var key = STORAGE_PREFIX + ":" + box.dataset.key;
+    box.checked = localStorage.getItem(key) === "1";
+    box.addEventListener("change", function(){
+      localStorage.setItem(key, box.checked ? "1" : "0");
+      updateProgress();
+    });
+  });
+  updateProgress();
+
+  document.getElementById("reset-btn").addEventListener("click", function(){
+    var btn = this;
+    if (btn.dataset.armed === "1") {
+      boxes.forEach(function(box){
+        localStorage.removeItem(STORAGE_PREFIX + ":" + box.dataset.key);
+        box.checked = false;
+      });
+      updateProgress();
+      btn.textContent = "Reset progress"; btn.dataset.armed = "0";
+    } else {
+      btn.dataset.armed = "1"; btn.textContent = "Click again to confirm";
+      setTimeout(function(){ btn.dataset.armed = "0"; btn.textContent = "Reset progress"; }, 3000);
+    }
+  });
+
+  // Sidebar filter
+  var filterInput = document.getElementById("nav-filter");
+  var navItems = Array.prototype.slice.call(document.querySelectorAll("#nav-list li"));
+  filterInput.addEventListener("input", function(){
+    var q = filterInput.value.trim().toLowerCase();
+    navItems.forEach(function(li){
+      var text = li.textContent.trim().toLowerCase();
+      li.hidden = q.length > 0 && text.indexOf(q) === -1;
+    });
+  });
+
+  // Sidebar show/hide toggle: pushes content on wide screens, overlays on narrow screens
+  var appEl = document.querySelector(".app");
+  var menuToggle = document.getElementById("menu-toggle");
+  var narrowQuery = window.matchMedia("(max-width: 880px)");
+
+  menuToggle.addEventListener("click", function(){
+    appEl.classList.toggle("nav-toggled");
+  });
+  document.querySelectorAll(".nav a").forEach(function(a){
+    a.addEventListener("click", function(){
+      if (narrowQuery.matches) appEl.classList.remove("nav-toggled");
+    });
+  });
+
+  // Smooth-scroll with topbar offset + active link highlight
+  var topbarH = document.querySelector(".topbar").offsetHeight;
+  document.querySelectorAll(".nav a, .step-goto").forEach(function(a){
+    a.addEventListener("click", function(e){
+      e.preventDefault();
+      var target = document.getElementById(a.dataset.target);
+      if (!target) return;
+      window.scrollTo({ top: target.getBoundingClientRect().top + window.scrollY - topbarH - 14, behavior: "smooth" });
+    });
+  });
+
+  var navLinks = Array.prototype.slice.call(document.querySelectorAll(".nav a"));
+  var currentLabel = document.getElementById("current-section");
+  var sections = Array.prototype.slice.call(document.querySelectorAll(".section"));
+
+  var observer = new IntersectionObserver(function(entries){
+    entries.forEach(function(entry){
+      if (!entry.isIntersecting) return;
+      var id = entry.target.id;
+      navLinks.forEach(function(a){ a.classList.toggle("active", a.dataset.target === id); });
+      var h2 = entry.target.querySelector("h2");
+      if (h2) currentLabel.textContent = h2.childNodes[0].textContent.trim();
+    });
+  }, { rootMargin: "-" + (topbarH + 10) + "px 0px -70% 0px", threshold: 0 });
+
+  sections.forEach(function(s){ observer.observe(s); });
+})();
+</script>
+</body>
+</html>
